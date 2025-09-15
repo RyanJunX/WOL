@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>远程Wake-on-LAN控制器</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            padding: 40px;
+            max-width: 600px;
+            width: 100%;
+            backdrop-filter: blur(10px);
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+        
+        .header h1 {
+            color: #333;
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .header p {
+            color: #666;
+            font-size: 1.1rem;
+        }
+        
+        .computer-card {
+            background: #f8f9fa;
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 30px;
+            border: 2px solid #e9ecef;
+            transition: all 0.3s ease;
+        }
+        
+        .computer-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        }
+        
+        .computer-info {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+        
+        .info-item {
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .info-label {
+            font-size: 0.9rem;
+            color: #666;
+            margin-bottom: 5px;
+            font-weight: 600;
+        }
+        
+        .info-value {
+            font-family: 'Courier New', monospace;
+            color: #333;
+            background: #fff;
+            padding: 8px 12px;
+            border-radius: 8px;
+            border: 1px solid #ddd;
+        }
+        
+        .status-indicator {
+            display: inline-flex;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        
+        .status-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+            animation: pulse 2s infinite;
+        }
+        
+        .status-offline { background-color: #dc3545; }
+        .status-online { background-color: #28a745; }
+        .status-unknown { background-color: #ffc107; }
+        
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+        
+        .control-buttons {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+        
+        .btn {
+            flex: 1;
+            padding: 15px 25px;
+            border: none;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            min-width: 140px;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(45deg, #28a745, #20c997);
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(40, 167, 69, 0.4);
+        }
+        
+        .btn-secondary {
+            background: linear-gradient(45deg, #6c757d, #495057);
+            color: white;
+        }
+        
+        .btn-secondary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(108, 117, 125, 0.4);
+        }
+        
+        .btn-danger {
+            background: linear-gradient(45deg, #dc3545, #c82333);
+            color: white;
+        }
+        
+        .btn-danger:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(220, 53, 69, 0.4);
+        }
+        
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+        
+        .log-section {
+            margin-top: 30px;
+        }
+        
+        .log-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        
+        .log-container {
+            background: #1e1e1e;
+            color: #00ff00;
+            padding: 20px;
+            border-radius: 10px;
+            height: 200px;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9rem;
+            border: 2px solid #333;
+        }
+        
+        .log-entry {
+            margin-bottom: 5px;
+            line-height: 1.4;
+        }
+        
+        .log-timestamp {
+            color: #888;
+            margin-right: 10px;
+        }
+        
+        .log-success { color: #00ff00; }
+        .log-error { color: #ff6b6b; }
+        .log-warning { color: #ffd93d; }
+        .log-info { color: #74c0fc; }
+        
+        .methods-section {
+            margin-top: 30px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 15px;
+        }
+        
+        .method-selector {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        
+        .method-btn {
+            padding: 10px 20px;
+            border: 2px solid #dee2e6;
+            background: white;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 500;
+        }
+        
+        .method-btn.active {
+            background: #667eea;
+            color: white;
+            border-color: #667eea;
+        }
+        
+        .method-config {
+            display: none;
+            padding: 20px;
+            background: white;
+            border-radius: 10px;
+            border: 1px solid #dee2e6;
+        }
+        
+        .method-config.active {
+            display: block;
+        }
+        
+        .form-group {
+            margin-bottom: 15px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+            color: #333;
+        }
+        
+        .form-group input, .form-group select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 1rem;
+        }
+        
+        .network-tools {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        
+        @media (max-width: 768px) {
+            .container {
+                padding: 20px;
+                margin: 10px;
+            }
+            
+            .computer-info {
+                grid-template-columns: 1fr;
+            }
+            
+            .control-buttons {
+                flex-direction: column;
+            }
+            
+            .btn {
+                min-width: auto;
+            }
+            
+            .method-selector {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🖥️ 远程开机控制器</h1>
+            <p>Wake-on-LAN 远程控制面板</p>
+        </div>
+        
+        <div class="computer-card">
+            <div class="status-indicator">
+                <div class="status-dot status-unknown" id="statusDot"></div>
+                <span id="statusText">状态检测中...</span>
+            </div>
+            
+            <div class="computer-info">
+                <div class="info-item">
+                    <span class="info-label">设备名称</span>
+                    <span class="info-value" id="deviceName">主机电脑</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">MAC 地址</span>
+                    <span class="info-value" id="macAddress">FC:34:97:DD:5D:F5</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">IP 地址</span>
+                    <span class="info-value" id="ipAddress">192.168.1.122</span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">网络接口</span>
+                    <span class="info-value">Realtek PCIe GbE</span>
+                </div>
+            </div>
+            
+            <div class="control-buttons">
+                <button class="btn btn-primary" onclick="wakeOnLAN()">
+                    ⚡ 远程开机
+                </button>
+                <button class="btn btn-secondary" onclick="pingComputer()">
+                    📡 检测状态
+                </button>
+                <button class="btn btn-secondary" onclick="testConnection()">
+                    🔍 网络测试
+                </button>
+            </div>
+        </div>
+        
+        <div class="methods-section">
+            <h3 style="margin-bottom: 20px; color: #333;">📋 WOL 实现方法</h3>
+            <div class="method-selector">
+                <div class="method-btn active" onclick="selectMethod('websocket')">WebSocket服务</div>
+                <div class="method-btn" onclick="selectMethod('api')">API接口</div>
+                <div class="method-btn" onclick="selectMethod('direct')">直接UDP</div>
+                <div class="method-btn" onclick="selectMethod('proxy')">代理服务</div>
+            </div>
+            
+            <div id="method-websocket" class="method-config active">
+                <h4>WebSocket 实现</h4>
+                <div class="form-group">
+                    <label>WebSocket 服务器地址:</label>
+                    <input type="text" id="wsServerUrl" value="ws://192.168.1.100:8080" placeholder="ws://your-server:port">
+                </div>
+                <p style="color: #666; margin-top: 10px;">
+                    需要部署一个WebSocket服务器来中转WOL命令。服务器可以用Node.js、Python等实现。
+                </p>
+            </div>
+            
+            <div id="method-api" class="method-config">
+                <h4>REST API 实现</h4>
+                <div class="form-group">
+                    <label>API 服务器地址:</label>
+                    <input type="text" id="apiServerUrl" value="http://192.168.1.100:3000/api/wol" placeholder="http://your-server/api/wol">
+                </div>
+                <div class="form-group">
+                    <label>认证密钥:</label>
+                    <input type="password" id="apiKey" placeholder="API密钥（可选）">
+                </div>
+            </div>
+            
+            <div id="method-direct" class="method-config">
+                <h4>直接UDP实现</h4>
+                <p style="color: #e74c3c; margin-bottom: 15px;">
+                    ⚠️ 浏览器安全限制，无法直接发送UDP包
+                </p>
+                <div class="form-group">
+                    <label>目标端口:</label>
+                    <input type="number" value="9" disabled>
+                </div>
+                <p style="color: #666;">
+                    此方法需要浏览器扩展或本地应用程序支持。
+                </p>
+            </div>
+            
+            <div id="method-proxy" class="method-config">
+                <h4>代理服务实现</h4>
+                <div class="form-group">
+                    <label>代理服务器:</label>
+                    <select id="proxyService">
+                        <option value="custom">自建代理</option>
+                        <option value="router">路由器内置</option>
+                        <option value="nas">NAS设备</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>代理地址:</label>
+                    <input type="text" id="proxyUrl" placeholder="http://router-ip/wol或NAS地址">
+                </div>
+            </div>
+        </div>
+        
+        <div class="network-tools">
+            <button class="btn btn-secondary" onclick="generateMagicPacket()" style="flex: 1;">
+                🔮 生成魔术包
+            </button>
+            <button class="btn btn-secondary" onclick="exportConfig()" style="flex: 1;">
+                📁 导出配置
+            </button>
+        </div>
+        
+        <div class="log-section">
+            <div class="log-header">
+                <h3 style="color: #333;">📜 操作日志</h3>
+                <button class="btn btn-secondary" onclick="clearLog()" style="padding: 8px 16px; font-size: 0.9rem;">
+                    清空日志
+                </button>
+            </div>
+            <div class="log-container" id="logContainer">
+                <div class="log-entry log-info">
+                    <span class="log-timestamp">[系统]</span>
+                    远程WOL控制器初始化完成
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 全局配置
+        const config = {
+            targetMAC: 'FC:34:97:DD:5D:F5',
+            targetIP: '192.168.1.122',
+            deviceName: '主机电脑',
+            currentMethod: 'websocket'
+        };
+
+        // 日志系统
+        function addLog(message, type = 'info') {
+            const logContainer = document.getElementById('logContainer');
+            const timestamp = new Date().toLocaleTimeString();
+            const logEntry = document.createElement('div');
+            logEntry.className = `log-entry log-${type}`;
+            logEntry.innerHTML = `<span class="log-timestamp">[${timestamp}]</span>${message}`;
+            
+            logContainer.appendChild(logEntry);
+            logContainer.scrollTop = logContainer.scrollHeight;
+            
+            // 限制日志条数
+            const logs = logContainer.querySelectorAll('.log-entry');
+            if (logs.length > 100) {
+                logContainer.removeChild(logs[0]);
+            }
+        }
+
+        function clearLog() {
+            document.getElementById('logContainer').innerHTML = '';
+            addLog('日志已清空', 'info');
+        }
+
+        // 方法选择
+        function selectMethod(method) {
+            // 更新按钮状态
+            document.querySelectorAll('.method-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            
+            // 显示对应配置
+            document.querySelectorAll('.method-config').forEach(config => config.classList.remove('active'));
+            document.getElementById(`method-${method}`).classList.add('active');
+            
+            config.currentMethod = method;
+            addLog(`切换到 ${method} 实现方法`, 'info');
+        }
+
+        // 生成魔术包（Magic Packet）
+        function generateMagicPacket() {
+            const mac = config.targetMAC.replace(/[:-]/g, '');
+            if (mac.length !== 12) {
+                addLog('MAC地址格式错误', 'error');
+                return null;
+            }
+            
+            // 魔术包格式：6字节的0xFF + 16次重复的MAC地址
+            let packet = 'FF'.repeat(6);
+            for (let i = 0; i < 16; i++) {
+                packet += mac;
+            }
+            
+            addLog(`生成魔术包: ${packet.substring(0, 32)}...`, 'success');
+            
+            // 显示完整魔术包（可选）
+            console.log('完整魔术包:', packet);
+            return packet;
+        }
+
+        // Wake-on-LAN 主函数
+        async function wakeOnLAN() {
+            const button = event.target;
+            button.disabled = true;
+            button.textContent = '⏳ 发送中...';
+            
+            addLog(`尝试唤醒设备: ${config.deviceName} (${config.targetMAC})`, 'info');
+            
+            try {
+                switch (config.currentMethod) {
+                    case 'websocket':
+                        await wakeViaWebSocket();
+                        break;
+                    case 'api':
+                        await wakeViaAPI();
+                        break;
+                    case 'direct':
+                        wakeViaDirect();
+                        break;
+                    case 'proxy':
+                        await wakeViaProxy();
+                        break;
+                    default:
+                        throw new Error('未选择有效的实现方法');
+                }
+            } catch (error) {
+                addLog(`唤醒失败: ${error.message}`, 'error');
+            } finally {
+                setTimeout(() => {
+                    button.disabled = false;
+                    button.textContent = '⚡ 远程开机';
+                }, 2000);
+            }
+        }
+
+        // WebSocket 实现
+        async function wakeViaWebSocket() {
+            const serverUrl = document.getElementById('wsServerUrl').value;
+            
+            return new Promise((resolve, reject) => {
+                const ws = new WebSocket(serverUrl);
+                
+                ws.onopen = () => {
+                    const magicPacket = generateMagicPacket();
+                    const command = {
+                        action: 'wake',
+                        mac: config.targetMAC,
+                        ip: config.targetIP,
+                        packet: magicPacket
+                    };
+                    
+                    ws.send(JSON.stringify(command));
+                    addLog('WebSocket命令已发送', 'info');
+                };
+                
+                ws.onmessage = (event) => {
+                    const response = JSON.parse(event.data);
+                    if (response.success) {
+                        addLog('WOL命令发送成功', 'success');
+                        resolve(response);
+                    } else {
+                        addLog(`发送失败: ${response.error}`, 'error');
+                        reject(new Error(response.error));
+                    }
+                    ws.close();
+                };
+                
+                ws.onerror = () => {
+                    addLog('WebSocket连接失败，请检查服务器', 'error');
+                    reject(new Error('WebSocket连接失败'));
+                };
+                
+                ws.onclose = () => {
+                    addLog('WebSocket连接已关闭', 'info');
+                };
+            });
+        }
+
+        // API 实现
+        async function wakeViaAPI() {
+            const apiUrl = document.getElementById('apiServerUrl').value;
+            const apiKey = document.getElementById('apiKey').value;
+            
+            const payload = {
+                mac: config.targetMAC,
+                ip: config.targetIP,
+                device: config.deviceName
+            };
+            
+            const headers = {
+                'Content-Type': 'application/json'
+            };
+            
+            if (apiKey) {
+                headers['Authorization'] = `Bearer ${apiKey}`;
+            }
+            
+            const response = await fetch(apiUrl, {
+                method: 'POST',
+                headers: headers,
+                body: JSON.stringify(payload)
+            });
+            
+            if (!response.ok) {
+                throw new Error(`API请求失败: ${response.status}`);
+            }
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                addLog('API WOL命令发送成功', 'success');
+            } else {
+                throw new Error(result.message || 'API调用失败');
+            }
+        }
+
+        // 直接UDP（浏览器限制，仅作演示）
+        function wakeViaDirect() {
+            addLog('浏览器安全限制，无法直接发送UDP包', 'warning');
+            addLog('建议使用WebSocket或API方式', 'info');
+            addLog('或者考虑开发浏览器扩展程序', 'info');
+        }
+
+        // 代理服务实现
+        async function wakeViaProxy() {
+            const proxyUrl = document.getElementById('proxyUrl').value;
+            const proxyService = document.getElementById('proxyService').value;
+            
+            let endpoint = proxyUrl;
+            if (proxyService === 'router') {
+                endpoint += `?mac=${config.targetMAC}&ip=${config.targetIP}`;
+            }
+            
+            const response = await fetch(endpoint, {
+                method: 'GET',
+                mode: 'no-cors' // 处理跨域问题
+            });
+            
+            addLog(`代理WOL命令已发送到: ${endpoint}`, 'success');
+        }
+
+        // 网络状态检测
+        async function pingComputer() {
+            const button = event.target;
+            button.disabled = true;
+            button.textContent = '🔍 检测中...';
+            
+            addLog(`检测设备状态: ${config.targetIP}`, 'info');
+            
+            try {
+                // 使用fetch进行简单的网络检测
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 3000);
+                
+                // 尝试访问常见服务端口
+                const ports = [80, 443, 22, 3389, 5900]; // HTTP, HTTPS, SSH, RDP, VNC
+                let isOnline = false;
+                
+                for (const port of ports) {
+                    try {
+                        await fetch(`http://${config.targetIP}:${port}`, {
+                            method: 'GET',
+                            mode: 'no-cors',
+                            signal: controller.signal
+                        });
+                        isOnline = true;
+                        break;
+                    } catch (e) {
+                        // 继续尝试下一个端口
+                    }
+                }
+                
+                clearTimeout(timeoutId);
+                
+                if (isOnline) {
+                    updateStatus('online', '设备在线');
+                    addLog('设备检测为在线状态', 'success');
+                } else {
+                    updateStatus('offline', '设备离线');
+                    addLog('设备检测为离线状态', 'warning');
+                }
+                
+            } catch (error) {
+                updateStatus('unknown', '状态未知');
+                addLog('无法检测设备状态', 'error');
+            }
+            
+            setTimeout(() => {
+                button.disabled = false;
+                button.textContent = '📡 检测状态';
+            }, 1000);
+        }
+
+        // 更新状态显示
+        function updateStatus(status, text) {
+            const statusDot = document.getElementById('statusDot');
+            const statusText = document.getElementById('statusText');
+            
+            statusDot.className = `status-dot status-${status}`;
+            statusText.textContent = text;
+        }
+
+        // 网络连接测试
+        async function testConnection() {
+            addLog('开始网络连接测试...', 'info');
+            
+            // 测试网关连通性
+            try {
+                await fetch('http://192.168.1.1', { mode: 'no-cors', signal: AbortSignal.timeout(2000) });
+                addLog('✓ 网关连通性正常', 'success');
+            } catch {
+                addLog('✗ 网关连接异常', 'error');
+            }
+            
+            // 测试DNS解析
+            try {
+                await fetch('https://www.baidu.com', { mode: 'no-cors', signal: AbortSignal.timeout(2000) });
+                addLog('✓ 外网连接正常', 'success');
+            } catch {
+                addLog('✗ 外网连接异常', 'error');
+            }
+            
+            // 测试目标设备
+            await pingComputer();
+            
+            addLog('网络测试完成', 'info');
+        }
+
+        // 导出配置
+        function exportConfig() {
+            const configData = {
+                device: {
+                    name: config.deviceName,
+                    mac: config.targetMAC,
+                    ip: config.targetIP
+                },
+                method: config.currentMethod,
+                settings: {
+                    websocket: document.getElementById('wsServerUrl').value,
+                    api: document.getElementById('apiServerUrl').value,
+                    proxy: document.getElementById('proxyUrl').value
+                },
+                exported: new Date().toISOString()
+            };
+            
+            const blob = new Blob([JSON.stringify(configData, null, 2)], {
+                type: 'application/json'
+            });
+            
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'wol-config.json';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            addLog('配置文件已导出', 'success');
+        }
+
+        // 页面加载完成后的初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            addLog('系统初始化完成，准备就绪', 'success');
+            addLog(`目标设备: ${config.deviceName}`, 'info');
+            addLog(`MAC地址: ${config.targetMAC}`, 'info');
+            addLog(`IP地址: ${config.targetIP}`, 'info');
+            
+            // 自动检测设备状态
+            setTimeout(pingComputer, 2000);
+        });
+
+        // 键盘快捷键
+        document.addEventListener('keydown', function(e) {
+            if (e.ctrlKey) {
+                switch(e.key) {
+                    case 'w':
+                    case 'W':
+                        e.preventDefault();
+                        wakeOnLAN();
+                        break;
+                    case 'p':
+                    case 'P':
+                        e.preventDefault();
+                        pingComputer();
+                        break;
+                    case 'l':
+                    case 'L':
+                        e.preventDefault();
+                        clearLog();
+                        break;
+                }
+            }
+        });
+    </script>
+</body>
+</html>
